@@ -1,0 +1,14 @@
+import { createContext, useContext } from "react";
+import { Settings } from "../hooks/useSettings";
+
+interface SettingsContextType {
+  settings: Settings;
+  update: (patch: Partial<Settings>) => void;
+}
+
+export const SettingsContext = createContext<SettingsContextType>({
+  settings: { theme: "system", refreshInterval: 2000, favorites: [] },
+  update: () => {},
+});
+
+export const useSettingsContext = () => useContext(SettingsContext);

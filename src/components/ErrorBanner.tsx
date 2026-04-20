@@ -1,0 +1,13 @@
+interface Props {
+  message: string;
+  onDismiss: () => void;
+}
+
+export default function ErrorBanner({ message, onDismiss }: Props) {
+  return (
+    <div className="error-banner">
+      <span>{message}</span>
+      <button className="error-dismiss" onClick={onDismiss} aria-label="Fermer">✕</button>
+    </div>
+  );
+}

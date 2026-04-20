@@ -1,0 +1,242 @@
+@import "tailwindcss";
+
+/* ── Variables de thème ─────────────────────────────────────────── */
+
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  --background: #f9fafb;
+  --foreground: #111827;
+  --card: #ffffff;
+  --border: #e5e7eb;
+  --muted: #f3f4f6;
+  --muted-foreground: #6b7280;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light):not(.dark) {
+    --background: #111827;
+    --foreground: #f9fafb;
+    --card: #1f2937;
+    --border: #374151;
+    --muted: #1f2937;
+    --muted-foreground: #9ca3af;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+  }
+}
+
+html.dark {
+  color-scheme: dark;
+  --background: #111827;
+  --foreground: #f9fafb;
+  --card: #1f2937;
+  --border: #374151;
+  --muted: #1f2937;
+  --muted-foreground: #9ca3af;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+}
+
+html.light {
+  color-scheme: light;
+  --background: #f9fafb;
+  --foreground: #111827;
+  --card: #ffffff;
+  --border: #e5e7eb;
+  --muted: #f3f4f6;
+  --muted-foreground: #6b7280;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+}
+
+html, body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* ── Utilitaires CSS-var (non couverts par Tailwind standard) ───── */
+
+@layer utilities {
+  .bg-background          { background-color: var(--background); }
+  .bg-card                { background-color: var(--card); }
+  .bg-muted               { background-color: var(--muted); }
+  .bg-primary             { background-color: var(--primary); }
+  .text-foreground        { color: var(--foreground); }
+  .text-muted-foreground  { color: var(--muted-foreground); }
+  .text-primary-foreground{ color: var(--primary-foreground); }
+  .border-theme           { border: 1px solid var(--border); }
+  .border-r-theme         { border-right: 1px solid var(--border); }
+}
+
+/* ── Composants réutilisables ───────────────────────────────────── */
+
+@layer components {
+
+  /* Boutons d'action */
+  .btn-action {
+    @apply px-2 py-0.5 text-xs rounded text-white inline-flex items-center justify-center gap-1;
+    min-width: 3rem;
+  }
+  .btn-action:disabled    { @apply opacity-50 cursor-not-allowed; }
+  .btn-start              { @apply bg-green-600 hover:bg-green-700; }
+  .btn-stop               { @apply bg-red-600 hover:bg-red-700; }
+  .btn-restart            { @apply bg-yellow-600 hover:bg-yellow-700; }
+  .btn-remove             { @apply bg-gray-500 hover:bg-gray-600; }
+
+  .btn-logs {
+    @apply px-2 py-0.5 text-xs rounded;
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+  }
+  .btn-logs:hover         { background-color: var(--border); color: var(--foreground); }
+  .btn-logs:disabled      { @apply opacity-50 cursor-not-allowed; }
+
+  /* Pagination */
+  .btn-page {
+    @apply px-3 py-1 text-sm rounded;
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+  .btn-page:hover:not(:disabled) { background-color: var(--border); }
+  .btn-page:disabled      { @apply opacity-50 cursor-not-allowed; }
+
+  /* Panneau de logs (terminal) */
+  .log-panel {
+    font-family: 'Courier New', monospace;
+    font-size: 0.7rem;
+    line-height: 1.4;
+    background-color: #0f172a;
+    color: #e2e8f0;
+    padding: 0.75rem;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 0.5rem 0.5rem;
+    overflow-x: auto;
+    max-height: 14rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* Bannière d'erreur */
+  .error-banner {
+    @apply flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-sm mb-4;
+    background-color: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+  html.dark .error-banner {
+    background-color: #450a0a;
+    color: #fca5a5;
+    border-color: #7f1d1d;
+  }
+  .error-dismiss {
+    @apply opacity-60 hover:opacity-100 text-base leading-none;
+    background: none; border: none; cursor: pointer; color: inherit;
+  }
+
+  /* Badge "activé" */
+  .badge-enabled {
+    @apply text-[0.65rem] px-1.5 py-0.5 rounded-full shrink-0;
+    background-color: #dbeafe;
+    color: #1d4ed8;
+  }
+  html.dark .badge-enabled {
+    background-color: #1e3a5f;
+    color: #93c5fd;
+  }
+
+  /* Settings */
+  .settings-card {
+    @apply rounded-lg p-4 mb-4;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+  }
+  .settings-section-title {
+    @apply text-xs font-semibold uppercase tracking-wider mb-3;
+    color: var(--muted-foreground);
+  }
+  .settings-row   { @apply flex items-center justify-between gap-4; }
+  .settings-label { @apply text-sm; }
+  .settings-select {
+    @apply rounded px-2 py-1.5 text-sm min-w-[14rem];
+    background-color: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+  }
+  .settings-select:focus { outline: none; border-color: var(--primary); }
+
+  /* Barre de filtres (page Services) */
+  .filter-bar {
+    @apply flex flex-wrap items-center gap-2 mb-4 p-3 rounded-lg;
+    background-color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .filter-group { @apply flex gap-1; }
+
+  .filter-pill {
+    @apply px-2.5 py-1 text-xs rounded-full transition-colors;
+    background-color: var(--card);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+  }
+  .filter-pill:hover       { color: var(--foreground); }
+  .filter-pill-active {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+
+  .filter-select {
+    @apply rounded px-2 py-1 text-xs;
+    background-color: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+  }
+  .filter-select:focus { outline: none; border-color: var(--primary); }
+
+  .filter-toggle {
+    @apply flex items-center text-xs cursor-pointer;
+    color: var(--foreground);
+  }
+
+  .filter-reset {
+    @apply text-xs px-2 py-1 rounded;
+    color: var(--muted-foreground);
+    background: none;
+  }
+  .filter-reset:hover { color: var(--foreground); }
+}
+
+/* ── Spinner ────────────────────────────────────────────────────── */
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.spinner {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+/* ── Inputs / selects globaux ───────────────────────────────────── */
+
+input, select {
+  background-color: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+input:focus, select:focus { border-color: var(--primary); }
+
+button { cursor: pointer; border: none; font-family: inherit; }
