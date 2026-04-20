@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   startService,
   stopService,
@@ -8,13 +8,16 @@ import {
   getServiceLogs,
 } from "../lib/tauri";
 import { useDataContext } from "../context/DataContext";
+import { useSettingsContext } from "../context/SettingsContext";
 import { useDebounce } from "../hooks/useDebounce";
+import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { getKnownService, categoryColor, ServiceCategory } from "../lib/knownServices";
 import ErrorBanner from "../components/ErrorBanner";
+import { useToast } from "../context/ToastContext";
 
 const ITEMS_PER_PAGE = 50;
 
-type StatusFilter = "all" | "active" | "inactive" | "failed";
+type StatusFilter = "all" | "active" | "inactive" | "failed" | "favorites";
 type SortKey = "name-asc" | "name-desc" | "active-first" | "failed-first" | "category";
 
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -22,6 +25,7 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   active: "Actifs",
   inactive: "Inactifs",
   failed: "Erreurs",
+  favorites: "★ Favoris",
 };
 
 const SORT_LABELS: Record<SortKey, string> = {
@@ -53,6 +57,8 @@ const CATEGORIES: Array<{ value: ServiceCategory | "all"; label: string }> = [
 
 export default function Services() {
   const { services, servicesLoading, servicesError, refreshServices } = useDataContext();
+  const { settings, update: updateSettings } = useSettingsContext();
+  const { showToast } = useToast();
   const [search, setSearch]           = useState("");
   const debouncedSearch               = useDebounce(search, 200);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -63,8 +69,20 @@ export default function Services() {
   const [error, setError]             = useState<string | null>(null);
   const [pending, setPending]         = useState<Set<string>>(new Set());
   const [logs, setLogs]               = useState<Record<string, string | null>>({});
+  const searchRef                     = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { refreshServices(); }, []);
+  useKeyboardShortcuts({
+    "/": (e) => { e.preventDefault(); searchRef.current?.focus(); },
+    "r": (e) => { if (!(e.target as HTMLElement).matches("input,textarea")) refreshServices(); },
+    "R": (e) => { if (!(e.target as HTMLElement).matches("input,textarea")) refreshServices(); },
+  });
+
+  useEffect(() => {
+    refreshServices();
+    const onVisible = () => { if (!document.hidden) refreshServices(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
   // Remettre à la page 0 dès qu'un filtre ou le tri change
   useEffect(() => { setPage(0); }, [debouncedSearch, statusFilter, categoryFilter, enabledOnly, sortKey]);
@@ -73,7 +91,8 @@ export default function Services() {
 
   // ── Filtrage ───────────────────────────────────────────────────────────
   const filtered = services.filter((s) => {
-    if (statusFilter !== "all" && s.status !== statusFilter) return false;
+    if (statusFilter === "favorites" && !settings.favorites.includes(s.name)) return false;
+    if (statusFilter !== "all" && statusFilter !== "favorites" && s.status !== statusFilter) return false;
     if (enabledOnly && !s.enabled) return false;
 
     if (categoryFilter !== "all") {
@@ -118,12 +137,13 @@ export default function Services() {
   const paginated  = sorted.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE);
 
   // ── Actions ────────────────────────────────────────────────────────────
-  const runAction = async (fn: (name: string) => Promise<void>, name: string) => {
+  const runAction = async (fn: (name: string) => Promise<void>, name: string, label: string) => {
     setPending((prev) => new Set(prev).add(name));
     try {
       await fn(name);
       await refreshServices();
       setError(null);
+      showToast(`${label} : ${name}`);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -136,6 +156,10 @@ export default function Services() {
       setLogs((prev) => { const n = { ...prev }; delete n[name]; return n; });
       return;
     }
+    await fetchLogs(name);
+  };
+
+  const fetchLogs = async (name: string) => {
     setLogs((prev) => ({ ...prev, [name]: null }));
     try {
       const content = await getServiceLogs(name, 200);
@@ -144,6 +168,13 @@ export default function Services() {
       setError(String(e));
       setLogs((prev) => { const n = { ...prev }; delete n[name]; return n; });
     }
+  };
+
+  const toggleFavorite = (name: string) => {
+    const favs = settings.favorites.includes(name)
+      ? settings.favorites.filter((f) => f !== name)
+      : [...settings.favorites, name];
+    updateSettings({ favorites: favs });
   };
 
   const hasActiveFilters =
@@ -157,8 +188,9 @@ export default function Services() {
 
       {/* Barre de recherche */}
       <input
+        ref={searchRef}
         className="mb-3 w-full px-3 py-2 rounded border-theme bg-background text-sm"
-        placeholder="Rechercher un service..."
+        placeholder="Rechercher un service… (/ pour cibler, R pour rafraîchir)"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         aria-label="Rechercher un service"
@@ -272,6 +304,16 @@ export default function Services() {
 
                     {s.enabled && <span className="badge-enabled">activé</span>}
 
+                    <button
+                      className="text-base leading-none shrink-0"
+                      style={{ color: settings.favorites.includes(s.name) ? "#eab308" : "var(--muted-foreground)", background: "none" }}
+                      onClick={() => toggleFavorite(s.name)}
+                      aria-label={settings.favorites.includes(s.name) ? `Retirer ${s.name} des favoris` : `Ajouter ${s.name} aux favoris`}
+                      title={settings.favorites.includes(s.name) ? "Retirer des favoris" : "Ajouter aux favoris"}
+                    >
+                      {settings.favorites.includes(s.name) ? "★" : "☆"}
+                    </button>
+
                     <div className="flex gap-1 shrink-0" role="group" aria-label={`Actions pour ${s.name}`}>
                       <button className="btn-logs" onClick={() => toggleLogs(s.name)} disabled={isLoading}
                         aria-expanded={logsOpen} aria-label={logsOpen ? "Fermer les logs" : "Voir les logs"}>
@@ -279,19 +321,19 @@ export default function Services() {
                       </button>
                       <button
                         className={`btn-action ${s.status === "active" ? "btn-stop" : "btn-start"}`}
-                        onClick={() => runAction(s.status === "active" ? stopService : startService, s.name)}
+                        onClick={() => runAction(s.status === "active" ? stopService : startService, s.name, s.status === "active" ? "Arrêté" : "Démarré")}
                         disabled={isLoading}
                         aria-label={s.status === "active" ? `Arrêter ${s.name}` : `Démarrer ${s.name}`}
                       >
                         {isLoading ? <span className="spinner" aria-hidden="true" /> : s.status === "active" ? "Stop" : "Start"}
                       </button>
-                      <button className="btn-action btn-restart" onClick={() => runAction(restartService, s.name)}
+                      <button className="btn-action btn-restart" onClick={() => runAction(restartService, s.name, "Redémarré")}
                         disabled={isLoading} aria-label={`Redémarrer ${s.name}`}>
                         {isLoading ? <span className="spinner" aria-hidden="true" /> : "Restart"}
                       </button>
                       <button
                         className={`btn-action ${s.enabled ? "btn-stop" : "btn-start"}`}
-                        onClick={() => runAction(s.enabled ? disableService : enableService, s.name)}
+                        onClick={() => runAction(s.enabled ? disableService : enableService, s.name, s.enabled ? "Désactivé" : "Activé")}
                         disabled={isLoading}
                         aria-label={s.enabled ? `Désactiver ${s.name}` : `Activer ${s.name}`}>
                         {s.enabled ? "Disable" : "Enable"}
@@ -300,9 +342,17 @@ export default function Services() {
                   </div>
 
                   {logsOpen && (
-                    <pre className="log-panel" role="log" aria-label={`Logs de ${s.name}`}>
-                      {logs[s.name] === null ? "Chargement des logs…" : logs[s.name] || "Aucun log disponible."}
-                    </pre>
+                    <div>
+                      <div className="flex items-center justify-end gap-2 px-3 py-1" style={{ borderTop: "1px solid var(--border)" }}>
+                        <button className="btn-logs text-xs" onClick={() => fetchLogs(s.name)}
+                          disabled={logs[s.name] === null} aria-label="Rafraîchir les logs">
+                          ↺ Rafraîchir
+                        </button>
+                      </div>
+                      <pre className="log-panel" role="log" aria-label={`Logs de ${s.name}`}>
+                        {logs[s.name] === null ? "Chargement des logs…" : logs[s.name] || "Aucun log disponible."}
+                      </pre>
+                    </div>
                   )}
                 </div>
               );

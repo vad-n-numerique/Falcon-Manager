@@ -8,6 +8,8 @@ export interface ResourcePoint {
   t: string;
   cpu: number;
   ram: number;
+  rx_kbps: number;
+  tx_kbps: number;
 }
 
 interface DataContextType {
@@ -15,11 +17,13 @@ interface DataContextType {
   servicesLoading: boolean;
   servicesError: string | null;
   refreshServices: () => Promise<void>;
+  failedServicesCount: number;
 
   containers: Container[];
   containersLoading: boolean;
   containersError: string | null;
   refreshContainers: () => Promise<void>;
+  stoppedContainersCount: number;
 
   resources: SystemResources | null;
   resourcesError: string | null;
@@ -27,8 +31,8 @@ interface DataContextType {
 }
 
 const DataContext = createContext<DataContextType>({
-  services: [], servicesLoading: false, servicesError: null, refreshServices: async () => {},
-  containers: [], containersLoading: false, containersError: null, refreshContainers: async () => {},
+  services: [], servicesLoading: false, servicesError: null, refreshServices: async () => {}, failedServicesCount: 0,
+  containers: [], containersLoading: false, containersError: null, refreshContainers: async () => {}, stoppedContainersCount: 0,
   resources: null, resourcesError: null, history: [],
 });
 
@@ -51,8 +55,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [history, setHistory] = useState<ResourcePoint[]>([]);
   const fetchingResources = useRef(false);
   const prevCpuRef = useRef(0);
+  const prevRamRef = useRef(0);
 
   const { settings } = useSettingsContext();
+  const cpuThresholdRef = useRef(settings.cpuAlertThreshold);
+  const ramThresholdRef = useRef(settings.ramAlertThreshold);
+  cpuThresholdRef.current = settings.cpuAlertThreshold;
+  ramThresholdRef.current = settings.ramAlertThreshold;
 
   const refreshServices = useCallback(async () => {
     if (fetchingServices.current) return;
@@ -99,17 +108,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const ram = data.mem_total_mb > 0
           ? Math.round((data.mem_used_mb / data.mem_total_mb) * 100)
           : 0;
-        setHistory((prev) => [...prev.slice(-MAX_HISTORY + 1), { t, cpu: Math.round(data.cpu_percent), ram }]);
+        const rx_kbps = Math.round(data.net_rx_bps / 1024);
+        const tx_kbps = Math.round(data.net_tx_bps / 1024);
+        setHistory((prev) => [...prev.slice(-MAX_HISTORY + 1), { t, cpu: Math.round(data.cpu_percent), ram, rx_kbps, tx_kbps }]);
 
-        // Notification CPU > 90%
-        if (data.cpu_percent > 90 && prevCpuRef.current <= 90) {
+        const cpuThreshold = cpuThresholdRef.current;
+        const ramThreshold = ramThresholdRef.current;
+        if (data.cpu_percent > cpuThreshold && prevCpuRef.current <= cpuThreshold) {
           const { invoke } = await import("@tauri-apps/api/core");
           invoke("send_notification", {
             title: "CPU élevé",
             body: `Utilisation CPU : ${data.cpu_percent.toFixed(1)}%`,
           }).catch(() => {});
         }
+        if (ram > ramThreshold && prevRamRef.current <= ramThreshold) {
+          const { invoke } = await import("@tauri-apps/api/core");
+          invoke("send_notification", {
+            title: "RAM élevée",
+            body: `Utilisation RAM : ${ram}%`,
+          }).catch(() => {});
+        }
         prevCpuRef.current = data.cpu_percent;
+        prevRamRef.current = ram;
       } catch (e) {
         setResourcesError(String(e));
       } finally {
@@ -122,10 +142,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(id);
   }, [settings.refreshInterval]);
 
+  const failedServicesCount = services.filter((s) => s.status === "failed").length;
+  const stoppedContainersCount = containers.filter((c) => c.state === "exited").length;
+
   return (
     <DataContext.Provider value={{
-      services, servicesLoading, servicesError, refreshServices,
-      containers, containersLoading, containersError, refreshContainers,
+      services, servicesLoading, servicesError, refreshServices, failedServicesCount,
+      containers, containersLoading, containersError, refreshContainers, stoppedContainersCount,
       resources, resourcesError, history,
     }}>
       {children}

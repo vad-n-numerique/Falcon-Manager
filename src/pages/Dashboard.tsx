@@ -34,16 +34,22 @@ export default function Dashboard() {
           </div>
 
           {history.length > 1 && (
-            <div className="grid grid-cols-2 gap-4">
-              <ChartCard title="CPU (%)" dataKey="cpu" data={history} color="#2563eb" />
-              <ChartCard title="RAM (%)" dataKey="ram" data={history} color="#16a34a" />
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <ChartCard title="CPU (%)" dataKey="cpu" data={history} color="#2563eb" />
+                <ChartCard title="RAM (%)" dataKey="ram" data={history} color="#16a34a" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <ChartCard title="Réseau ↓ (KB/s)" dataKey="rx_kbps" data={history} color="#0891b2" freeScale />
+                <ChartCard title="Réseau ↑ (KB/s)" dataKey="tx_kbps" data={history} color="#7c3aed" freeScale />
+              </div>
+            </>
           )}
 
           <div className="rounded-lg p-4 border-theme bg-card">
-            <p className="text-sm text-muted-foreground mb-2">Réseau</p>
-            <p className="text-sm">↓ {(resources.net_rx_bytes / 1024 / 1024).toFixed(1)} MB reçus</p>
-            <p className="text-sm">↑ {(resources.net_tx_bytes / 1024 / 1024).toFixed(1)} MB envoyés</p>
+            <p className="text-sm text-muted-foreground mb-2">Réseau (débit)</p>
+            <p className="text-sm">↓ {formatBps(resources.net_rx_bps)} reçus/s</p>
+            <p className="text-sm">↑ {formatBps(resources.net_tx_bps)} envoyés/s</p>
           </div>
 
           {resources.disk.filter((d) => d.filesystem.startsWith("/dev/")).length > 0 && (
@@ -70,14 +76,22 @@ export default function Dashboard() {
   );
 }
 
+function formatBps(bps: number): string {
+  if (bps >= 1024 * 1024) return `${(bps / 1024 / 1024).toFixed(1)} MB`;
+  if (bps >= 1024) return `${(bps / 1024).toFixed(0)} KB`;
+  return `${bps} B`;
+}
+
 function ChartCard({
-  title, dataKey, data, color,
+  title, dataKey, data, color, freeScale,
 }: {
   title: string;
-  dataKey: "cpu" | "ram";
-  data: { t: string; cpu: number; ram: number }[];
+  dataKey: "cpu" | "ram" | "rx_kbps" | "tx_kbps";
+  data: { t: string; cpu: number; ram: number; rx_kbps: number; tx_kbps: number }[];
   color: string;
+  freeScale?: boolean;
 }) {
+  const isPercent = !freeScale;
   return (
     <div className="rounded-lg p-4 border-theme bg-card">
       <p className="text-sm text-muted-foreground mb-3">{title}</p>
@@ -85,10 +99,10 @@ function ChartCard({
         <LineChart data={data} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis dataKey="t" tick={{ fontSize: 9 }} interval="preserveStartEnd" stroke="var(--muted-foreground)" />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
+          <YAxis domain={isPercent ? [0, 100] : ["auto", "auto"]} tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
           <Tooltip
             contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", fontSize: 11 }}
-            formatter={(v) => [`${v}%`, title]}
+            formatter={(v) => [isPercent ? `${v}%` : `${v} KB/s`, title]}
           />
           <Line type="monotone" dataKey={dataKey} stroke={color} dot={false} strokeWidth={2} isAnimationActive={false} />
         </LineChart>

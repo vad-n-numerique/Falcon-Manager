@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::fs;
 use std::process::Command;
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Serialize)]
 pub struct SystemResources {
@@ -9,8 +10,8 @@ pub struct SystemResources {
     pub mem_used_mb: u64,
     pub mem_total_mb: u64,
     pub disk: Vec<DiskInfo>,
-    pub net_rx_bytes: u64,
-    pub net_tx_bytes: u64,
+    pub net_rx_bps: u64,
+    pub net_tx_bps: u64,
 }
 
 #[derive(Serialize)]
@@ -28,22 +29,29 @@ struct CpuSnapshot {
     total: u64,
 }
 
+struct NetSnapshot {
+    rx_bytes: u64,
+    tx_bytes: u64,
+    ts_secs: f64,
+}
+
 static PREV_CPU: Mutex<Option<CpuSnapshot>> = Mutex::new(None);
+static PREV_NET: Mutex<Option<NetSnapshot>> = Mutex::new(None);
 
 #[tauri::command]
 pub fn get_system_resources() -> Result<SystemResources, String> {
     let cpu_percent = read_cpu_percent();
     let (mem_used_mb, mem_total_mb) = read_mem()?;
     let disk = read_disk();
-    let (net_rx_bytes, net_tx_bytes) = read_net()?;
+    let (net_rx_bps, net_tx_bps) = read_net_bps()?;
 
     Ok(SystemResources {
         cpu_percent,
         mem_used_mb,
         mem_total_mb,
         disk,
-        net_rx_bytes,
-        net_tx_bytes,
+        net_rx_bps,
+        net_tx_bps,
     })
 }
 
@@ -136,7 +144,7 @@ fn read_disk() -> Vec<DiskInfo> {
         .collect()
 }
 
-fn read_net() -> Result<(u64, u64), String> {
+fn read_net_raw() -> Result<(u64, u64), String> {
     let content = fs::read_to_string("/proc/net/dev")
         .map_err(|e| format!("Impossible de lire /proc/net/dev : {}", e))?;
     let mut rx = 0u64;
@@ -150,4 +158,28 @@ fn read_net() -> Result<(u64, u64), String> {
         tx += parts[9].parse::<u64>().unwrap_or(0);
     }
     Ok((rx, tx))
+}
+
+fn read_net_bps() -> Result<(u64, u64), String> {
+    let (rx, tx) = read_net_raw()?;
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64();
+
+    let mut guard = PREV_NET.lock().unwrap();
+    let (rx_bps, tx_bps) = if let Some(prev) = guard.as_ref() {
+        let dt = ts - prev.ts_secs;
+        if dt > 0.1 && dt < 60.0 {
+            let rx_bps = (rx.saturating_sub(prev.rx_bytes) as f64 / dt) as u64;
+            let tx_bps = (tx.saturating_sub(prev.tx_bytes) as f64 / dt) as u64;
+            (rx_bps, tx_bps)
+        } else {
+            (0, 0)
+        }
+    } else {
+        (0, 0)
+    };
+    *guard = Some(NetSnapshot { rx_bytes: rx, tx_bytes: tx, ts_secs: ts });
+    Ok((rx_bps, tx_bps))
 }

@@ -7,7 +7,7 @@ interface SettingsContextType {
 }
 
 export const SettingsContext = createContext<SettingsContextType>({
-  settings: { theme: "system", refreshInterval: 2000, favorites: [] },
+  settings: { theme: "system", refreshInterval: 2000, favorites: [], cpuAlertThreshold: 90, ramAlertThreshold: 90 },
   update: () => {},
 });
 

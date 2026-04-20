@@ -12,8 +12,8 @@ export interface SystemResources {
   mem_used_mb: number;
   mem_total_mb: number;
   disk: DiskInfo[];
-  net_rx_bytes: number;
-  net_tx_bytes: number;
+  net_rx_bps: number;
+  net_tx_bps: number;
 }
 
 export interface DiskInfo {
@@ -31,16 +31,17 @@ export interface Container {
   image: string;
   status: string;
   state: string;
+  ports: string;
 }
 
 export interface DbService {
   label: string;
   service: string;
+  status: string;
   active: boolean;
 }
 
 export const listServices = () => invoke<Service[]>("list_services");
-export const getServiceStatus = (name: string) => invoke<string>("get_service_status", { name });
 export const startService = (name: string) => invoke<void>("start_service", { name });
 export const stopService = (name: string) => invoke<void>("stop_service", { name });
 export const restartService = (name: string) => invoke<void>("restart_service", { name });
@@ -56,6 +57,7 @@ export const listContainers = () => invoke<Container[]>("list_containers");
 export const getContainerLogs = (id: string) => invoke<string>("get_container_logs", { id });
 export const startContainer = (id: string) => invoke<void>("start_container", { id });
 export const stopContainer = (id: string) => invoke<void>("stop_container", { id });
+export const restartContainer = (id: string) => invoke<void>("restart_container", { id });
 export const removeContainer = (id: string) => invoke<void>("remove_container", { id });
 
 export const getDatabaseServices = () => invoke<DbService[]>("get_database_services");

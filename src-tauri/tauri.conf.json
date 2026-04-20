@@ -34,19 +34,5 @@
       "icons/icon.ico"
     ]
   },
-  "plugins": {
-    "shell": {
-      "open": true,
-      "execute": true,
-      "sidecar": false,
-      "scope": [
-        { "name": "systemctl", "cmd": "systemctl", "args": true },
-        { "name": "journalctl", "cmd": "journalctl", "args": true },
-        { "name": "docker",     "cmd": "docker",     "args": true },
-        { "name": "df",         "cmd": "df",          "args": true },
-        { "name": "psql",       "cmd": "psql",        "args": true },
-        { "name": "mysql",      "cmd": "mysql",       "args": true }
-      ]
-    }
-  }
+  "plugins": {}
 }

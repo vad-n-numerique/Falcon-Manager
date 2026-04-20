@@ -94,16 +94,6 @@ pub fn list_services() -> Result<Vec<Service>, String> {
 }
 
 #[tauri::command]
-pub fn get_service_status(name: String) -> Result<String, String> {
-    validate_service_name(&name)?;
-    let output = Command::new("systemctl")
-        .args(["status", &name, "--no-pager"])
-        .output()
-        .map_err(|e| e.to_string())?;
-    Ok(String::from_utf8_lossy(&output.stdout).to_string())
-}
-
-#[tauri::command]
 pub fn start_service(name: String) -> Result<(), String> {
     validate_service_name(&name)?;
     run_systemctl("start", &name)

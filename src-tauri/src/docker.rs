@@ -8,6 +8,7 @@ pub struct Container {
     pub image: String,
     pub status: String,
     pub state: String,
+    pub ports: String,
 }
 
 // Structure pour désérialiser la sortie JSON de docker ps.
@@ -23,6 +24,8 @@ struct DockerPs {
     status: String,
     #[serde(rename = "State")]
     state: String,
+    #[serde(rename = "Ports", default)]
+    ports: String,
 }
 
 fn validate_container_id(id: &str) -> Result<(), String> {
@@ -60,6 +63,7 @@ pub fn list_containers() -> Result<Vec<Container>, String> {
                 image: c.image,
                 status: c.status,
                 state: c.state,
+                ports: c.ports,
             })
         })
         .collect();
@@ -88,6 +92,12 @@ pub fn start_container(id: String) -> Result<(), String> {
 pub fn stop_container(id: String) -> Result<(), String> {
     validate_container_id(&id)?;
     run_docker(&["stop", &id])
+}
+
+#[tauri::command]
+pub fn restart_container(id: String) -> Result<(), String> {
+    validate_container_id(&id)?;
+    run_docker(&["restart", &id])
 }
 
 #[tauri::command]

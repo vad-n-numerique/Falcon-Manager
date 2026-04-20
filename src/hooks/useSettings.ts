@@ -4,12 +4,16 @@ export interface Settings {
   theme: "light" | "dark" | "system";
   refreshInterval: number;
   favorites: string[];
+  cpuAlertThreshold: number;
+  ramAlertThreshold: number;
 }
 
 const DEFAULT: Settings = {
   theme: "system",
   refreshInterval: 2000,
   favorites: [],
+  cpuAlertThreshold: 90,
+  ramAlertThreshold: 90,
 };
 
 function load(): Settings {
