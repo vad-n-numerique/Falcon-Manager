@@ -23,7 +23,7 @@ function Sidebar() {
   return (
     <aside className="w-52 border-r-theme flex flex-col py-4 px-2 gap-1" role="navigation" aria-label="Menu principal">
       <p className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-        Service Manager
+        Falcon-Manager
       </p>
       {nav.map(({ to, label, badge }) => (
         <NavLink
