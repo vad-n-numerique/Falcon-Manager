@@ -17,15 +17,23 @@ Falcon-Manager est une application de bureau pour Linux qui regroupe en un seul 
 ### 📊 Dashboard
 Surveille en temps réel le CPU, la RAM, le débit réseau et l'espace disque, avec des graphiques d'historique.
 
+![Dashboard](public/screen_dashboard.png)
+
 ### ⚙️ Services
 Gérez tous vos services systemd — filtrez, triez, cherchez, démarrez/arrêtez/redémarrez, consultez les logs directement dans l'interface.
 > **Raccourcis :** `/` pour cibler la recherche · `R` pour rafraîchir
 
+![Services](public/screen_service.png)
+
 ### 🐳 Docker
 Visualisez l'état de vos conteneurs, gérez-les (start / stop / restart / remove) et consultez leurs logs.
 
+![Docker](public/screen_docker.png)
+
 ### 🗄️ Bases de données
 Détecte automatiquement les bases installées sur votre système (PostgreSQL, MySQL, MariaDB, Redis, MongoDB, Elasticsearch, Memcached, CockroachDB, ClickHouse) et vous permet de les démarrer ou arrêter.
+
+![Bases de données](public/screen_base_de_donnees.png)
 
 ### ⚙️ Paramètres
 - Thème clair / sombre / automatique
